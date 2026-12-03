@@ -6,4 +6,15 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
 
+    <ItemGroup>
+      <PackageReference Include="Mapster" Version="10.0.14" />
+      <PackageReference Include="MeiliSearch" Version="0.20.0" />
+        <PackageReference Include="WolverineFx.RabbitMQ" Version="6.65.1" />
+        <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.65.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Contracts\Contracts.csproj" />
+    </ItemGroup>
+
 </Project>

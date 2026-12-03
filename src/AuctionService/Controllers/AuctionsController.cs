@@ -1,16 +1,19 @@
 ﻿using AuctionService.Data;
 using AuctionService.DTOs;
 using AuctionService.Entities;
+using Contracts;
 using Mapster;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
 
 namespace AuctionService.Controllers;
 
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuctionsController(AuctionDbContext context) : ControllerBase
+public class AuctionsController(AuctionDbContext context, IDbContextOutbox<AuctionDbContext> outbox) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<AuctionDTO>>> GetAuctions()
@@ -45,14 +48,12 @@ public class AuctionsController(AuctionDbContext context) : ControllerBase
         //auction.Seller = User.Identity?.Name ?? throw new Exception("User has not been authenticated");
         
         context.Auctions.Add(auction);
-
-        //var newAuction = auction.Adapt<AuctionDTO>();
-        //await outbox.PublishAsync(newAuction.Adapt<AuctionCreated>());
-        //await outbox.SaveChangesAndFlushMessagesAsync();
-
-        await context.SaveChangesAsync();
         
-        return CreatedAtAction(nameof(GetAuction), new { id = auction.Id }, auction.Adapt<AuctionDTO>());
+        var newAuction = auction.Adapt<AuctionDTO>();
+        await outbox.PublishAsync(newAuction.Adapt<AuctionCreated>());
+        await outbox.SaveChangesAndFlushMessagesAsync();
+        
+        return CreatedAtAction(nameof(GetAuction), new { id = auction.Id }, newAuction);
     }
     
     [HttpPut("{id}")]
@@ -80,10 +81,10 @@ public class AuctionsController(AuctionDbContext context) : ControllerBase
         
         var updatedAuction = updateAuctionDto.Adapt(auction.Item);
 
-        //await outbox.PublishAsync(updatedAuction.Adapt<AuctionUpdated>());
-        //await outbox.SaveChangesAndFlushMessagesAsync();
+        await outbox.PublishAsync(updatedAuction.Adapt<AuctionUpdated>());
+        await outbox.SaveChangesAndFlushMessagesAsync();
         
-        await context.SaveChangesAsync();
+        //await context.SaveChangesAsync();
         
         return NoContent();
     }
@@ -107,10 +108,10 @@ public class AuctionsController(AuctionDbContext context) : ControllerBase
         
         context.Auctions.Remove(auction);
         
-        //await outbox.PublishAsync(auction.Adapt<AuctionDeleted>());
-        //await outbox.SaveChangesAndFlushMessagesAsync();
+        await outbox.PublishAsync(auction.Adapt<AuctionDeleted>());
+        await outbox.SaveChangesAndFlushMessagesAsync();    
         
-        await context.SaveChangesAsync();
+        //await context.SaveChangesAsync();
         
         return NoContent();
     }

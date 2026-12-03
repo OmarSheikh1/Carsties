@@ -1,32 +1,62 @@
+using Mapster;
+using Meilisearch;
+using SearchService.Data;
+using SearchService.EndPoints;
+using Wolverine;
+using Wolverine.ErrorHandling;
+using Wolverine.RabbitMQ;
+
+TypeAdapterConfig.GlobalSettings.Scan(typeof(Program).Assembly);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 
-var summaries = new[]
+
+
+builder.Services.AddSingleton(sp =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-            new WeatherForecast
-            (
-                DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-                Random.Shared.Next(-20, 55),
-                summaries[Random.Shared.Next(summaries.Length)]
-            ))
-        .ToArray();
-    return forecast;
+    var config = sp.GetRequiredService<IConfiguration>();
+    return new MeilisearchClient(
+        config["Meilisearch:Url"],
+        config["Meilisearch:ApiKey"]
+    );
 });
 
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+builder.Host.UseWolverine(opts =>
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    opts.UseRabbitMq(rabbit =>
+    {
+        rabbit.HostName = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
+        rabbit.UserName = builder.Configuration["RabbitMQ:UserName"] ?? "guest";
+        rabbit.Password = builder.Configuration["RabbitMQ:Password"] ?? "guest";
+    })
+    .DeclareExchange("auction-created",ex => ex.ExchangeType = ExchangeType.Fanout)
+    .BindExchange("auction-created").ToQueue("search-auction-created")
+    .AutoProvision();
+    opts.ListenToRabbitQueue("search-auction-created");
+    
+    opts.OnException<Exception>()
+        .RetryWithCooldown(
+            TimeSpan.FromMicroseconds(1000),
+                        TimeSpan.FromMicroseconds(1000),
+                        TimeSpan.FromMicroseconds(5000)).Then.MoveToErrorQueue();
+});
+
+var app = builder.Build();
+// Configure the HTTP request pipeline.
+
+app.MapGet("/api/search", SearchEndPoints.GetSearchResults);
+
+try
+{
+    await DbInitializer.InitDb(app);
 }
+catch (Exception e)
+{
+    Console.WriteLine($"Failed to seed data : {e.Message}");
+}
+
+app.Run();
