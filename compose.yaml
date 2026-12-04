@@ -36,14 +36,58 @@
       - ASPNETCORE_URLS=HTTP://+80
       - RabbitMQ__Host=rabbitmq
       - ConnectionStrings__DefaultConnection=Server=postgres:5432;User Id=postgres;Password=Stayconnected@12;Database=Auctions
-      - IdentityServiceUrl=identity_svc
+      - IdentityServiceUrl=http://identity_svc
     ports:
       - "7001:80"
     depends_on:
       - postgres
       - rabbitmq
+  search_svc:
+    image: trycatchlearn/search-svc:latest
+    build:
+      context: .
+      dockerfile: src/SearchService/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=HTTP://+80
+      - RabbitMQ__Host=rabbitmq
+      - AuctionServiceUrl=http://auction_svc
+      - Meilisearch__Url=http://meilisearch:7700
+      - Meilisearch__ApiKey=masterkey
+    ports:
+      - "7001:80"
+    depends_on:
+      - postgres
+      - rabbitmq
+  identity_svc:
+    image: trycatchlearn/identity-svc:latest
+    build:
+      context: .
+      dockerfile: src/IdentityService/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=HTTP://+80
+      - ConnectionStrings__DefaultConnection=Server=postgres:5432;User Id=postgres;Password=Stayconnected@12;Database=Identity
+      - IdentityServer__IssuerUri=http://identity_svc
+    ports:
+      - "5001:80"
+    depends_on:
+      - postgres
+    volumes:
+      - id_data:/app/keys
+  gateway_svc:
+    image: trycatchlearn/gateway-svc:latest
+    build:
+      context: .
+      dockerfile: src/GatewayService/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ASPNETCORE_URLS=HTTP://+80
+    ports:
+      - "6001:80"
 volumes:
   postgres_data:
   meilisearch_data:
   rabbitmq_data:
+  id_data:
 
