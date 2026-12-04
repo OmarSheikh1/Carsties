@@ -8,6 +8,11 @@
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
   meilisearch :
     image: getmeili/meilisearch:latest
     environment:
@@ -16,6 +21,11 @@
       - "7700:7700"
     volumes:
       - meilisearch_data:/meili_data
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:7700/health" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
   rabbitmq:
     image: rabbitmq:4-management
     environment:
@@ -26,6 +36,11 @@
       - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: rabbitmq-diagnostics check_port_connectivity
+      interval: 5s
+      timeout: 5s
+      retries: 5
   auction_svc:
     image: trycatchlearn/auction-svc:latest
     build:
@@ -40,8 +55,10 @@
     ports:
       - "7001:80"
     depends_on:
-      - postgres
-      - rabbitmq
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
   search_svc:
     image: trycatchlearn/search-svc:latest
     build:
@@ -57,8 +74,10 @@
     ports:
       - "7001:80"
     depends_on:
-      - postgres
-      - rabbitmq
+      meilisearch:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
   identity_svc:
     image: trycatchlearn/identity-svc:latest
     build:
@@ -72,7 +91,8 @@
     ports:
       - "5001:80"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     volumes:
       - id_data:/app/keys
   gateway_svc:
