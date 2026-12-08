@@ -1,5 +1,5 @@
 
-# Carsties – Distributed Car Auction Platform
+# Cars N Ties – Distributed Car Auction Platform
 
 Carsties is a cloud-native car auction application built using modern .NET microservices architecture and Next.js.
 
