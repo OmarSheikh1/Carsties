@@ -1,7 +1,8 @@
 ﻿FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
-USER $APP_UID
+USER root
 WORKDIR /app
 RUN mkdir -p /app/keys && chown -R $APP_UID /app/keys
+USER $APP_UID
 EXPOSE 80
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
