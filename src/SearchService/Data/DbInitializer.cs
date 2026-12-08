@@ -14,6 +14,7 @@ public class DbInitializer
         if (await IndexHasDocuments(client))
         {
             Console.WriteLine("Search index has documents");
+            return;
         }
 
         var path = Path.Combine(AppContext.BaseDirectory, "Data","auctions.json");
@@ -22,7 +23,7 @@ public class DbInitializer
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var items = await JsonSerializer.DeserializeAsync<List<Item>>(stream, options);
 
-        if (items?.Count == 0)
+        if (items is null || items.Count == 0)
         {
             Console.WriteLine("No items in json");
             return;

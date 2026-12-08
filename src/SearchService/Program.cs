@@ -56,7 +56,8 @@ try
 }
 catch (Exception e)
 {
-    Console.WriteLine($"Failed to seed data : {e.Message}");
+    app.Logger.LogError(e, "Failed to initialize search index");
+    throw;
 }
 
 app.Run();

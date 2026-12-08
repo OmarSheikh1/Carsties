@@ -1,0 +1,73 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway-svc
+  namespace: carsties
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gateway-svc
+  template:
+    metadata:
+      labels:
+        app: gateway-svc
+    spec:
+      containers:
+        - name: gateway-svc
+          image: docker.io/carsties/gateway-svc:v1
+          imagePullPolicy: Never
+
+          ports:
+            - containerPort: 80
+
+          envFrom:
+            - configMapRef:
+                name: carsties-config
+
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Docker"
+
+            - name: IdentityServiceUrl
+              value: "http://identity-svc"
+
+            - name: ReverseProxy__Clusters__auctions__Destinations__auctionApi__Address
+              value: "http://auction-svc"
+
+            - name: ReverseProxy__Clusters__search__Destinations__searchApi__Address
+              value: "http://search-svc"
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+
+          readinessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 15
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-svc
+  namespace: carsties
+spec:
+  type: ClusterIP
+  selector:
+    app: gateway-svc
+  ports:
+    - port: 80
+      targetPort: 80

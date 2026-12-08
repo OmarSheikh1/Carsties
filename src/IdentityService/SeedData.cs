@@ -12,101 +12,118 @@ public class SeedData
 {
     public static void EnsureSeedData(WebApplication app)
     {
-        using var scope = app.Services.GetRequiredService<IServiceScopeFactory>().CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var scope = app.Services
+            .GetRequiredService<IServiceScopeFactory>()
+            .CreateScope();
+
+        var context = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
         context.Database.Migrate();
 
-        var userMgr = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        
-        if (userMgr.Users.Any()) return;
-        
-        // Inject/Resolve RoleManager here:
-        var roleMgr = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        
-        var alice = userMgr.FindByNameAsync("alice").Result;
-        if (alice == null)
+        var userMgr = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var roleMgr = scope.ServiceProvider
+            .GetRequiredService<RoleManager<IdentityRole>>();
+
+        // Ensure Admin role exists
+        if (!roleMgr.RoleExistsAsync("Admin").Result)
         {
-            alice = new ApplicationUser
-            {
-                UserName = "alice",
-                Email = "AliceSmith@example.com",
-                EmailConfirmed = true,
-            };
-            var result = userMgr.CreateAsync(alice, "Pass123$").Result;
-            if (!result.Succeeded)
-            {
-                throw new Exception(result.Errors.First().Description);
-            }
-            
-            // 1. Create the role if it doesn't exist yet (requires RoleManager)
-            if (!roleMgr.RoleExistsAsync("Admin").Result)
-            {
-                var roleResult = roleMgr.CreateAsync(new IdentityRole("Admin")).Result;
-                if (!roleResult.Succeeded)
-                {
-                    throw new Exception(roleResult.Errors.First().Description);
-                }
-            }
+            EnsureSuccess(
+                roleMgr.CreateAsync(new IdentityRole("Admin")).Result);
+        }
 
-            // 2. Assign the role to Alice
-            result = userMgr.AddToRoleAsync(alice, "Admin").Result;
-            if (!result.Succeeded)
-            {
-                throw new Exception(result.Errors.First().Description);
-            }
-
-            result = userMgr.AddClaimsAsync(alice, new Claim[]
-            {
+        // Ensure Alice exists
+        var alice = EnsureUser(
+            userMgr,
+            "alice",
+            "AliceSmith@example.com",
+            "Pass123$",
+            [
                 new Claim(JwtClaimTypes.Name, "Alice Smith"),
                 new Claim(JwtClaimTypes.GivenName, "Alice"),
                 new Claim(JwtClaimTypes.FamilyName, "Smith"),
-                new Claim(JwtClaimTypes.WebSite, "http://alice.example.com"),
-            }).Result;
-            if (!result.Succeeded)
-            {
-                throw new Exception(result.Errors.First().Description);
-            }
+                new Claim(JwtClaimTypes.WebSite, "http://alice.example.com")
+            ]);
 
-            Log.Debug("alice created");
-        }
-        else
+        // Ensure Alice has the Admin role
+        if (!userMgr.IsInRoleAsync(alice, "Admin").Result)
         {
-            Log.Debug("alice already exists");
+            EnsureSuccess(
+                userMgr.AddToRoleAsync(alice, "Admin").Result);
         }
 
-        var bob = userMgr.FindByNameAsync("bob").Result;
-        if (bob == null)
-        {
-            bob = new ApplicationUser
-            {
-                UserName = "bob",
-                Email = "BobSmith@example.com",
-                EmailConfirmed = true
-            };
-            var result = userMgr.CreateAsync(bob, "Pass123$").Result;
-            if (!result.Succeeded)
-            {
-                throw new Exception(result.Errors.First().Description);
-            }
-
-            result = userMgr.AddClaimsAsync(bob, new Claim[]
-            {
+        // Ensure Bob exists
+        EnsureUser(
+            userMgr,
+            "bob",
+            "BobSmith@example.com",
+            "Pass123$",
+            [
                 new Claim(JwtClaimTypes.Name, "Bob Smith"),
                 new Claim(JwtClaimTypes.GivenName, "Bob"),
                 new Claim(JwtClaimTypes.FamilyName, "Smith"),
                 new Claim(JwtClaimTypes.WebSite, "http://bob.example.com"),
                 new Claim("location", "somewhere")
-            }).Result;
-            if (!result.Succeeded)
-            {
-                throw new Exception(result.Errors.First().Description);
-            }
+            ]);
 
-            Log.Debug("bob created");
+        Log.Information("Identity database initialization completed");
+    }
+
+    private static ApplicationUser EnsureUser(
+        UserManager<ApplicationUser> userMgr,
+        string username,
+        string email,
+        string password,
+        Claim[] claims)
+    {
+        var user = userMgr.FindByNameAsync(username).Result;
+
+        if (user == null)
+        {
+            user = new ApplicationUser
+            {
+                UserName = username,
+                Email = email,
+                EmailConfirmed = true
+            };
+
+            EnsureSuccess(
+                userMgr.CreateAsync(user, password).Result);
+
+            Log.Information("{Username} created", username);
         }
         else
         {
-            Log.Debug("bob already exists");
+            Log.Debug("{Username} already exists", username);
+        }
+
+        // Ensure missing claims are added
+        var existingClaims = userMgr.GetClaimsAsync(user).Result;
+
+        var missingClaims = claims
+            .Where(claim => !existingClaims.Any(existing =>
+                existing.Type == claim.Type &&
+                existing.Value == claim.Value))
+            .ToList();
+
+        if (missingClaims.Count > 0)
+        {
+            EnsureSuccess(
+                userMgr.AddClaimsAsync(user, missingClaims).Result);
+        }
+
+        return user;
+    }
+
+    private static void EnsureSuccess(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ",
+                    result.Errors.Select(e => e.Description)));
         }
     }
 }

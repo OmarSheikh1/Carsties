@@ -111,8 +111,18 @@ internal static class HostingExtensions
 
         // add `.PersistKeysTo…()` and `.ProtectKeysWith…()` calls
         // see more at https://docs.duendesoftware.com/general/data-protection
-        _ = builder.Services.AddDataProtection()
+        var keysPath = builder.Configuration["DataProtection:KeysPath"];
+
+        var dataProtection = builder.Services.AddDataProtection()
             .SetApplicationName("IdentityServer");
+
+        if (!string.IsNullOrWhiteSpace(keysPath))
+        {
+            Directory.CreateDirectory(keysPath);
+
+            dataProtection.PersistKeysToFileSystem(
+                new DirectoryInfo(keysPath));
+        }
 
         return builder.Build();
     }

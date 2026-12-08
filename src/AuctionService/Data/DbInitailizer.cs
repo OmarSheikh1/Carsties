@@ -9,13 +9,15 @@ public class DbInitailizer
     public static void InitDb(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
-        SeedData(scope.ServiceProvider.GetRequiredService<AuctionDbContext>());
-        
+
+        var context = scope.ServiceProvider
+            .GetRequiredService<AuctionDbContext>();
+
+        context.Database.Migrate();
     }
 
-    private static void SeedData(AuctionDbContext context)
+    public static void SeedData(AuctionDbContext context)
     {
-        context.Database.Migrate();
         if (context.Auctions.Any())
         {
             Console.WriteLine("Data is present");

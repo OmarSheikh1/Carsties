@@ -21,10 +21,14 @@ if (string.IsNullOrWhiteSpace((connString))) throw new Exception("Connection str
 
 builder.Services.AddControllers();
 builder.Services.AddDbContextWithWolverineIntegration<AuctionDbContext>(options =>
+{
+    options.UseNpgsql(connString);
+
+    options.UseSeeding((context, _) =>
     {
-        options.UseNpgsql(connString);
-    }
-);
+        DbInitailizer.SeedData((AuctionDbContext)context);
+    });
+});
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -60,8 +64,8 @@ builder.Host.UseWolverine(opts =>
     .AutoProvision();
     
     opts.PublishMessage<AuctionCreated>().ToRabbitExchange("auction-created");
-    opts.PublishMessage<AuctionCreated>().ToRabbitExchange("auction-updated");
-    opts.PublishMessage<AuctionCreated>().ToRabbitExchange("auction-deleted");
+    opts.PublishMessage<AuctionUpdated>().ToRabbitExchange("auction-updated");
+    opts.PublishMessage<AuctionDeleted>().ToRabbitExchange("auction-deleted");
     
     opts.ListenToRabbitQueue("wolverine-dead-letter-queue");
 });

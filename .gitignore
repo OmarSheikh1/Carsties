@@ -485,3 +485,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Kubernetes sensitive configuration
+/k8s/config/secrets.yaml
+
+# Container image archives
+*.tar

@@ -1,0 +1,29 @@
+﻿apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: carsties-ingress
+  namespace: carsties
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.carsties.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-svc
+                port:
+                  number: 80
+
+    - host: identity.carsties.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: identity-svc
+                port:
+                  number: 80
