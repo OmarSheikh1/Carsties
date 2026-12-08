@@ -182,6 +182,27 @@ The planned Kubernetes scaling strategy includes:
 - Service-level load balancing
 - Automated horizontal scaling
 
+## Kubernetes Deployment Architecture
+
+The following diagram illustrates the target Kubernetes
+infrastructure, microservices, traffic routing, load balancing,
+horizontal pod autoscaling and persistent storage.
+
+![Kubernetes Deployment Architecture](docs/architecture/kubernetes-deployment.png)
+
+### Infrastructure Stack
+
+- Kubernetes (K3s)
+- Traefik Ingress Controller
+- YARP API Gateway
+- ASP.NET Core Microservices
+- PostgreSQL
+- RabbitMQ
+- Meilisearch
+- Horizontal Pod Autoscaler (HPA)
+- Persistent Volume Claims (PVC)
+- ConfigMaps and Secrets
+
 ## Project Status
 
 Under active development.
