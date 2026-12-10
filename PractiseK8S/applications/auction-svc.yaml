@@ -1,0 +1,75 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auction-svc
+  labels:
+    app: auction-svc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auction-svc
+  template:
+    metadata:
+      name: auction-svc
+      labels:
+        app: auction-svc
+    spec:
+      containers:
+        - name: auction-svc
+          image: trycatchlearn/auction-svc:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              protocol: TCP
+              name: http
+            - containerPort: 81
+              protocol: TCP
+              name: grpc
+          envFrom:
+            - configMapRef:
+                name: carsties-config
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: carsties-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: carsties-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__DefaultConnection
+              value: "Host=postgres;Port=5432;Database=Auctions;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)"
+            - name: RabbitMQ__Username
+              valueFrom:
+                secretKeyRef:
+                  name: carsties-secrets
+                  key: RABBITMQ_USER
+            - name: RabbitMQ__Password
+              valueFrom:
+                secretKeyRef:
+                  name: carsties-secrets
+                  key: RABBITMQ_PASSWORD
+      restartPolicy: Always
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auction-svc
+spec:
+  selector:
+    app: auction-svc
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+      name: http
+    - protocol: TCP
+      port: 81
+      targetPort: 81
+      name: grpc
+  type: ClusterIP
+    
+      

@@ -17,42 +17,34 @@ spec:
         - name: auction-svc
           image: docker.io/carsties/auction-svc:v1
           imagePullPolicy: Never
-
           ports:
             - containerPort: 80
-
           envFrom:
             - configMapRef:
                 name: carsties-config
-
           env:
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
                   name: carsties-secrets
                   key: POSTGRES_USER
-
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: carsties-secrets
                   key: POSTGRES_PASSWORD
-
             - name: ConnectionStrings__DefaultConnection
               value: "Host=postgres;Port=5432;Database=Auctions;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)"
-
             - name: RabbitMQ__Username
               valueFrom:
                 secretKeyRef:
                   name: carsties-secrets
                   key: RABBITMQ_USER
-
             - name: RabbitMQ__Password
               valueFrom:
                 secretKeyRef:
                   name: carsties-secrets
                   key: RABBITMQ_PASSWORD
-
           resources:
             requests:
               cpu: "250m"
