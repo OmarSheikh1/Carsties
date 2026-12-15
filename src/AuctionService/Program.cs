@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using AuctionService.Data;
 using AuctionService.ErrorHandling;
+using AuctionService.Services;
 using Contracts;
 using Mapster;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -17,18 +18,27 @@ var builder = WebApplication.CreateBuilder(args);
 var connString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace((connString))) throw new Exception("Connection string is empty");
 
-// Add services to the container.
+ //Add services to the container.
 
 builder.Services.AddControllers();
-builder.Services.AddDbContextWithWolverineIntegration<AuctionDbContext>(options =>
+builder.Services.AddGrpc(options =>
 {
-    options.UseNpgsql(connString);
-
-    options.UseSeeding((context, _) =>
-    {
-        DbInitailizer.SeedData((AuctionDbContext)context);
-    });
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
 });
+builder.Services.AddDbContext<AuctionDbContext>(options =>
+{
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection"));
+});
+// builder.Services.AddDbContextWithWolverineIntegration<AuctionDbContext>(options =>
+// {
+//     options.UseNpgsql(connString);
+//
+//     options.UseSeeding((context, _) =>
+//     {
+//         DbInitailizer.SeedData((AuctionDbContext)context);
+//     });
+// });
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -43,38 +53,37 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 
 
-builder.Host.UseWolverine(opts =>
-{
-    opts.PersistMessagesWithPostgresql(connString, "auctions_rmq");
-    opts.UseEntityFrameworkCoreTransactions();
-    opts.Policies.UseDurableOutboxOnAllSendingEndpoints();
-    
-    opts.UseRabbitMq(rabbit =>
-    {
-        rabbit.HostName = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
-        rabbit.UserName = builder.Configuration["RabbitMQ:UserName"] ?? "guest";
-        rabbit.Password = builder.Configuration["RabbitMQ:Password"] ?? "guest";
-    })
-    .DeclareExchange("auction-created",ex => ex.ExchangeType = ExchangeType.Fanout)
-    .DeclareExchange("auction-updated",ex => ex.ExchangeType = ExchangeType.Fanout)
-    .DeclareExchange("auction-deleted",ex => ex.ExchangeType = ExchangeType.Fanout)
-    
-    //.BindExchange("auction-created").ToQueue()
-    
-    .AutoProvision();
-    
-    opts.PublishMessage<AuctionCreated>().ToRabbitExchange("auction-created");
-    opts.PublishMessage<AuctionUpdated>().ToRabbitExchange("auction-updated");
-    opts.PublishMessage<AuctionDeleted>().ToRabbitExchange("auction-deleted");
-    
-    opts.ListenToRabbitQueue("wolverine-dead-letter-queue");
-});
+     // builder.Host.UseWolverine(opts =>
+     // {
+     //     opts.PersistMessagesWithPostgresql(connString, "auctions_rmq");
+     //     opts.UseEntityFrameworkCoreTransactions();
+     //     opts.Policies.UseDurableOutboxOnAllSendingEndpoints();
+     //     
+     //     opts.UseRabbitMq(rabbit =>
+     //     {
+     //         rabbit.HostName = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
+     //         rabbit.UserName = builder.Configuration["RabbitMQ:UserName"] ?? "guest";
+     //         rabbit.Password = builder.Configuration["RabbitMQ:Password"] ?? "guest";
+     //     })
+     //     .DeclareExchange("auction-created",ex => ex.ExchangeType = ExchangeType.Fanout)
+     //     .DeclareExchange("auction-updated",ex => ex.ExchangeType = ExchangeType.Fanout)
+     //     .DeclareExchange("auction-deleted",ex => ex.ExchangeType = ExchangeType.Fanout)
+     //     //.BindExchange("auction-created").ToQueue()
+     //     .AutoProvision();
+     //     
+     //     opts.PublishMessage<AuctionCreated>().ToRabbitExchange("auction-created");
+     //     opts.PublishMessage<AuctionUpdated>().ToRabbitExchange("auction-updated");
+     //     opts.PublishMessage<AuctionDeleted>().ToRabbitExchange("auction-deleted");
+     //     
+     //     opts.ListenToRabbitQueue("wolverine-dead-letter-queue");
+     // });
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+ //Configure the HTTP request pipeline.
 app.UseExceptionHandler();
 app.MapControllers();
-DbInitailizer.InitDb(app);
+app.MapGrpcService<AuctionGrpcServer>();
+//DbInitailizer.InitDb(app);
 
 app.Run();

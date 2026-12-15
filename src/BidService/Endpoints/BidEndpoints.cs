@@ -1,5 +1,6 @@
 ﻿using BidService.Data;
 using BidService.Models;
+using BidService.Services;
 
 namespace BidService.Endpoints;
 
@@ -13,6 +14,28 @@ public static class BidEndpoints
         group.MapGet("/{auctionId}", GetBidsForAuction);
         group.MapGet("/", GetAllBids);
         
+        group.MapGet("/grpc/auction/{auctionId}", GetAuctionFromGrpc);
+        
+        group.MapGet("/grpc/auctions", GetAllAuctionsFromGrpc);
+        
+    }
+    
+    private static async Task<IResult> GetAllAuctionsFromGrpc(
+        GrpcAuctionClient grpcClient)
+    {
+        var auctions = await grpcClient.GetAllAuctionsAsync();
+
+        return Results.Ok(auctions);
+    }
+    
+    private static IResult GetAuctionFromGrpc(
+        string auctionId, GrpcAuctionClient grpcClient)
+    {
+        var auction = grpcClient.GetAuction(auctionId);
+
+        return auction is null
+            ? Results.NotFound()
+            : Results.Ok(auction);
     }
 
     private static async Task<IResult> PlaceBid(string auctionId, int amount, IBidRepository repository)

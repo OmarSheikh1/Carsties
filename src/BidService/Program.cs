@@ -1,6 +1,7 @@
 using BidService.Data;
 using BidService.Endpoints;
 using BidService.Models;
+using BidService.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +28,7 @@ builder.Services.AddSingleton<BidDbContext>();
 //         .AutoProvision();
 // });
 builder.Services.AddScoped<IBidRepository, BidRepository>();
+builder.Services.AddScoped<GrpcAuctionClient>();
 
 var app = builder.Build();
 
